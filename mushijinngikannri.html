@@ -1,0 +1,2218 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>カード在庫・20枚デッキ管理ツール</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      max-width: 1150px;
+      margin: 20px auto;
+      padding: 0 16px;
+      color: #222;
+      background: #f8f9fa;
+    }
+    h1 { font-size: 20px; margin-bottom: 12px; }
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+      border-bottom: 2px solid #ddd;
+      padding-bottom: 8px;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      padding: 10px 18px;
+      font-size: 14px;
+      font-weight: bold;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      background: #fff;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: #1a73e8;
+      color: #fff;
+      border-color: #1a73e8;
+    }
+    .panel {
+      background: #fff;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 20px;
+    }
+    .dup-alert {
+      background: #fff8e1;
+      border: 1px solid #f59e0b;
+      border-left: 5px solid #d97706;
+      color: #78350f;
+      border-radius: 6px;
+      padding: 10px 14px;
+      margin-bottom: 14px;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .dup-alert-item {
+      margin-top: 6px;
+      padding-top: 6px;
+      border-top: 1px dashed #fcd34d;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+    }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field.full { grid-column: 1 / -1; }
+    label { font-size: 13px; font-weight: bold; color: #444; }
+    input[type="text"], input[type="number"], select, textarea {
+      padding: 8px;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      font-size: 14px;
+      width: 100%;
+      box-sizing: border-box;
+      background: #fff;
+    }
+    textarea { resize: vertical; min-height: 60px; }
+    .inline-check {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      margin-top: 4px;
+      font-weight: normal;
+      cursor: pointer;
+    }
+    .hint-text {
+      font-size: 11px;
+      color: #1a73e8;
+      margin-top: 2px;
+    }
+    .hidden { display: none !important; }
+    .actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 14px;
+      align-items: center;
+    }
+    button {
+      padding: 8px 14px;
+      font-size: 13px;
+      border-radius: 4px;
+      border: 1px solid #ccc;
+      background: #fff;
+      cursor: pointer;
+    }
+    button.primary {
+      background: #1a73e8;
+      color: #fff;
+      border-color: #1a73e8;
+      font-weight: bold;
+    }
+    button.primary:hover { background: #1557b0; }
+    button.success {
+      background: #15803d;
+      color: #fff;
+      border-color: #15803d;
+      font-weight: bold;
+    }
+    button.danger { color: #c5221f; border-color: #f5c2c0; }
+    .search-bar {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .search-bar input { flex: 2; min-width: 220px; }
+    .search-bar select { flex: 1; min-width: 140px; }
+    .count-info { font-size: 13px; color: #555; margin-bottom: 10px; }
+    .table-wrap { overflow-x: auto; background: #fff; border: 1px solid #ddd; border-radius: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { border-bottom: 1px solid #e5e5e5; padding: 10px 8px; text-align: left; vertical-align: top; }
+    th { background: #f1f3f4; white-space: nowrap; }
+    .binder-header {
+      background: #eef3fb;
+      border-bottom: 2px solid #cbd5e1;
+      padding: 10px 14px;
+      font-weight: bold;
+      font-size: 14px;
+      color: #1e3a8a;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .binder-group { margin-bottom: 18px; }
+    .binder-group:last-child { margin-bottom: 0; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: bold;
+      background: #eee;
+    }
+    .badge-赤 { background: #fde8e8; color: #b91c1c; }
+    .badge-青 { background: #e0f2fe; color: #0369a1; }
+    .badge-緑 { background: #dcfce7; color: #15803d; }
+    .badge-無 { background: #f3f4f6; color: #374151; }
+    .badge-強化 { background: #fef3c7; color: #b45309; }
+    .badge-術カード { background: #f3e8ff; color: #7e22ce; }
+    .dex-tag {
+      display: inline-block;
+      font-size: 11px;
+      background: #eef3fb;
+      color: #1e40af;
+      border: 1px solid #bfdbfe;
+      border-radius: 4px;
+      padding: 1px 6px;
+      margin-top: 2px;
+      font-weight: bold;
+    }
+    .skill-block { margin-bottom: 6px; }
+    .skill-block:last-child { margin-bottom: 0; }
+    .muted { color: #777; font-size: 12px; }
+    .qty-box { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+    .qty-box button { padding: 2px 8px; font-size: 13px; }
+
+    /* デッキ画面用レイアウト */
+    .deck-layout {
+      display: grid;
+      grid-template-columns: 1.1fr 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 850px) {
+      .deck-layout { grid-template-columns: 1fr; }
+    }
+    .deck-counter {
+      font-size: 16px;
+      font-weight: bold;
+      padding: 8px 12px;
+      border-radius: 6px;
+      background: #eef2ff;
+      color: #1e40af;
+    }
+    .deck-counter.exact { background: #dcfce7; color: #15803d; }
+    .deck-counter.over { background: #fde8e8; color: #b91c1c; }
+    .shortage { color: #c5221f; font-weight: bold; font-size: 12px; }
+    .deck-card-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 0;
+      border-bottom: 1px solid #eee;
+      gap: 8px;
+    }
+    .deck-card-row:last-child { border-bottom: none; }
+    .deck-summary {
+      font-size: 13px;
+      background: #f8f9fa;
+      padding: 10px;
+      border-radius: 6px;
+      margin-top: 10px;
+      line-height: 1.6;
+    }
+
+    /* 図鑑画面用レイアウト */
+    .dex-overall-box {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-top: 10px;
+    }
+    .dex-overall-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .dex-overall-rate {
+      font-size: 18px;
+      font-weight: bold;
+      color: #1e3a8a;
+    }
+    .dex-overall-rate.complete {
+      color: #15803d;
+    }
+    .dex-mini-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+    }
+    .dex-mini-chip {
+      font-size: 12px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: #fff;
+      border: 1px solid #cbd5e1;
+      color: #334155;
+      font-weight: bold;
+    }
+    .dex-mini-chip.complete {
+      background: #dcfce7;
+      border-color: #86efac;
+      color: #15803d;
+    }
+    .progress-track {
+      width: 100%;
+      height: 10px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      background: #1a73e8;
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+    .progress-fill.complete {
+      background: #16a34a;
+    }
+    .dex-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+    .dex-header-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .dex-progress {
+      font-size: 14px;
+      font-weight: bold;
+      color: #1e3a8a;
+      background: #eef3fb;
+      padding: 6px 12px;
+      border-radius: 6px;
+    }
+    .dex-progress.complete {
+      background: #dcfce7;
+      color: #15803d;
+    }
+    .dex-section-bar {
+      margin-bottom: 12px;
+    }
+    .dex-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+      gap: 10px;
+    }
+    .dex-slot {
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 10px;
+      background: #fff;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-height: 92px;
+      cursor: pointer;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .dex-slot:hover {
+      border-color: #1a73e8;
+      box-shadow: 0 2px 6px rgba(26, 115, 232, 0.12);
+    }
+    .dex-slot.missing {
+      background: #f8fafc;
+      border-style: dashed;
+      color: #64748b;
+    }
+    .dex-slot.promo-reserved {
+      background: #fffbeb;
+      border-color: #fcd34d;
+      border-style: dashed;
+      color: #92400e;
+    }
+    .dex-num {
+      font-size: 12px;
+      font-weight: bold;
+      color: #475569;
+    }
+    .dex-slot.missing .dex-num {
+      color: #64748b;
+    }
+    .dex-slot.promo-reserved .dex-num {
+      color: #b45309;
+    }
+    .dex-name {
+      font-size: 14px;
+      font-weight: bold;
+      line-height: 1.3;
+    }
+    .dex-meta {
+      font-size: 12px;
+      color: #555;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      margin-top: auto;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>カード在庫・20枚デッキ管理ツール</h1>
+
+  <div class="tabs">
+    <button type="button" class="tab-btn active" id="tabBtn-inventory" onclick="switchTab('inventory')">カード在庫管理</button>
+    <button type="button" class="tab-btn" id="tabBtn-deck" onclick="switchTab('deck')">20枚デッキ管理</button>
+    <button type="button" class="tab-btn" id="tabBtn-dex" onclick="switchTab('dex')">カード図鑑</button>
+  </div>
+
+  <!-- 過去に登録された＜＞のわざ候補リスト -->
+  <datalist id="bracketSkillSuggestions"></datalist>
+
+  <!-- 収録弾の入力候補（数字で弾を指定） -->
+  <datalist id="setNameSuggestions">
+    <option value="1" label="第1弾（130種）">
+    <option value="2" label="第2弾（55種）">
+    <option value="3" label="第3弾（60種）">
+    <option value="4" label="第4弾（64種）">
+    <option value="5" label="第5弾（64種）">
+    <option value="6" label="第6弾（64種）">
+    <option value="7" label="第7弾（64種）">
+    <option value="8" label="第8弾（64種）">
+    <option value="プロモ" label="プロモ枠">
+  </datalist>
+
+  <!-- ==================== タブ1：カード在庫管理 ==================== -->
+  <div id="view-inventory">
+    <div class="panel">
+      <div id="duplicateWarning" class="dup-alert hidden"></div>
+
+      <form id="cardForm" onsubmit="saveCard(event)">
+        <input type="hidden" id="editId">
+
+        <div class="grid">
+          <div class="field">
+            <label for="cardName">1. カード名 *</label>
+            <input type="text" id="cardName" required placeholder="例：ヘラクレスオオカブト" oninput="checkDuplicateWarning()">
+          </div>
+
+          <div class="field">
+            <label for="rarity">2. レアリティ</label>
+            <select id="rarity" onchange="checkDuplicateWarning()">
+              <option value="N">N</option>
+              <option value="R">R</option>
+              <option value="SR">SR</option>
+              <option value="UR">UR</option>
+              <option value="LR">LR</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="cost">3. コスト</label>
+            <select id="cost" onchange="checkDuplicateWarning()">
+              <option value="0">0</option>
+              <option value="1">1</option>
+              <option value="2">2</option>
+              <option value="3">3</option>
+              <option value="4">4</option>
+              <option value="5">5</option>
+              <option value="6">6</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="color">4. 色（種類）*</label>
+            <select id="color" onchange="updateFormVisibility(); checkDuplicateWarning();">
+              <option value="赤">赤</option>
+              <option value="青">青</option>
+              <option value="緑">緑</option>
+              <option value="無">無</option>
+              <option value="強化">強化</option>
+              <option value="術カード">術カード</option>
+            </select>
+          </div>
+
+          <div class="field" id="field-hp">
+            <label for="hp">5. 体力</label>
+            <input type="text" id="hp" placeholder="例：1500" oninput="checkDuplicateWarning()">
+          </div>
+
+          <div class="field" id="field-skill1Name">
+            <label for="skill1Name">7. わざ1の名前</label>
+            <input type="text" id="skill1Name" list="bracketSkillSuggestions" placeholder="例：ヘラクレス投げ / 過去の＜＞わざから選択可" oninput="handleSkillNameInput('skill1Name', 'skill1Bracket', 'skill1Effect'); checkDuplicateWarning();" onblur="syncSkillBracket('skill1Name', 'skill1Bracket'); checkDuplicateWarning();">
+            <label class="inline-check">
+              <input type="checkbox" id="skill1Bracket" onchange="toggleSkillBracket('skill1Name', 'skill1Bracket'); updateFormVisibility(); checkDuplicateWarning();">
+              ＜＞で囲われている（威力8をスキップ）
+            </label>
+            <div class="hint-text" id="skill1Hint"></div>
+          </div>
+
+          <div class="field" id="field-skill1Power">
+            <label for="skill1Power">8. わざ1の威力</label>
+            <input type="text" id="skill1Power" placeholder="例：800">
+          </div>
+
+          <div class="field full" id="field-skill1Effect">
+            <label for="skill1Effect">9. わざ1の効果（空欄可・過去データから自動補完）</label>
+            <textarea id="skill1Effect" placeholder="効果がある場合のみ入力（過去の＜＞わざを選ぶと自動入力されます）"></textarea>
+          </div>
+
+          <div class="field" id="field-skill2Name">
+            <label for="skill2Name">10. わざ2の名前（空欄で11・12スキップ）</label>
+            <input type="text" id="skill2Name" list="bracketSkillSuggestions" oninput="updateFormVisibility(); handleSkillNameInput('skill2Name', 'skill2Bracket', 'skill2Effect'); checkDuplicateWarning();" onblur="syncSkillBracket('skill2Name', 'skill2Bracket'); checkDuplicateWarning();" placeholder="空欄ならわざ2なし">
+            <label class="inline-check">
+              <input type="checkbox" id="skill2Bracket" onchange="toggleSkillBracket('skill2Name', 'skill2Bracket'); updateFormVisibility(); checkDuplicateWarning();">
+              ＜＞で囲われている（威力11をスキップ）
+            </label>
+            <div class="hint-text" id="skill2Hint"></div>
+          </div>
+
+          <div class="field" id="field-skill2Power">
+            <label for="skill2Power">11. わざ2の威力</label>
+            <input type="text" id="skill2Power" placeholder="例：1200">
+          </div>
+
+          <div class="field full" id="field-skill2Effect">
+            <label for="skill2Effect">12. わざ2の効果（空欄可・過去データから自動補完）</label>
+            <textarea id="skill2Effect" placeholder="効果がある場合のみ入力（過去の＜＞わざを選ぶと自動入力されます）"></textarea>
+          </div>
+
+          <div class="field full hidden" id="field-cardEffect">
+            <label for="cardEffect">13. カードの効果（強化・術カード用）</label>
+            <textarea id="cardEffect" placeholder="カードの効果を入力"></textarea>
+          </div>
+
+          <div class="field">
+            <label for="setName">14. 収録弾（数字）</label>
+            <input type="text" id="setName" list="setNameSuggestions" placeholder="例：1 / 2 / 3（プロモは「プロモ」）" oninput="updateDexLinkHint(); checkDuplicateWarning();">
+          </div>
+
+          <div class="field">
+            <label for="cardNumber">15. 番号（＝図鑑番号）</label>
+            <input type="text" id="cardNumber" placeholder="例：1 / 25 / PR-01" oninput="updateDexLinkHint(); checkDuplicateWarning();">
+            <div class="hint-text" id="dexLinkHint"></div>
+          </div>
+
+          <div class="field">
+            <label for="qty">所持枚数</label>
+            <input type="number" id="qty" min="0" value="1">
+          </div>
+        </div>
+
+        <div class="actions">
+          <button type="submit" class="primary" id="submitBtn">カードを登録する</button>
+          <button type="button" onclick="resetForm()">入力をクリア</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- 検索・絞り込み・並び替え・ファイリング -->
+    <div class="panel">
+      <div class="search-bar">
+        <input type="text" id="searchInput" oninput="renderTable()" placeholder="キーワード検索（カード名・わざ名・効果・収録弾・番号など）">
+        <select id="filterSet" onchange="renderTable()">
+          <option value="">すべての収録弾</option>
+        </select>
+        <select id="filterColor" onchange="renderTable()">
+          <option value="">すべての色</option>
+          <option value="赤">赤</option>
+          <option value="青">青</option>
+          <option value="緑">緑</option>
+          <option value="無">無</option>
+          <option value="強化">強化</option>
+          <option value="術カード">術カード</option>
+        </select>
+        <select id="filterRarity" onchange="renderTable()">
+          <option value="">すべてのレアリティ</option>
+          <option value="N">N</option>
+          <option value="R">R</option>
+          <option value="SR">SR</option>
+          <option value="UR">UR</option>
+          <option value="LR">LR</option>
+        </select>
+        <select id="filterCost" onchange="renderTable()">
+          <option value="">すべてのコスト</option>
+          <option value="0">コスト 0</option>
+          <option value="1">コスト 1</option>
+          <option value="2">コスト 2</option>
+          <option value="3">コスト 3</option>
+          <option value="4">コスト 4</option>
+          <option value="5">コスト 5</option>
+          <option value="6">コスト 6</option>
+        </select>
+      </div>
+
+      <div class="search-bar" style="margin-bottom: 4px;">
+        <select id="sortBy" onchange="renderTable()">
+          <option value="numberAsc" selected>並び替え：図鑑番号順（昇順 1→）</option>
+          <option value="numberDesc">並び替え：図鑑番号順（降順）</option>
+          <option value="default">並び替え：登録順（新しい順）</option>
+          <option value="costAsc">並び替え：コスト順（低い順 0→6）</option>
+          <option value="costDesc">並び替え：コスト順（高い順 6→0）</option>
+          <option value="colorOrder">並び替え：色順（赤→青→緑→無→強化→術）</option>
+          <option value="rarityAsc">並び替え：レアリティ順（N→LR）</option>
+          <option value="rarityDesc">並び替え：レアリティ順（LR→N）</option>
+          <option value="qtyDesc">並び替え：所持枚数順（多い順）</option>
+          <option value="qtyAsc">並び替え：所持枚数順（少ない順）</option>
+          <option value="nameAsc">並び替え：カード名順（あ〜ん）</option>
+        </select>
+
+        <select id="viewMode" onchange="renderTable()">
+          <option value="binder" selected>表示方法：収録弾ごとにまとめる（ファイリング表示）</option>
+          <option value="flat">表示方法：通常の連続一覧</option>
+        </select>
+      </div>
+
+      <div class="actions" style="margin-top: 10px;">
+        <button type="button" onclick="exportCSV()">CSVで書き出し（バックアップ）</button>
+        <button type="button" onclick="document.getElementById('csvFile').click()">CSVから読み込み</button>
+        <input type="file" id="csvFile" accept=".csv" class="hidden" onchange="importCSV(event)">
+        <button type="button" onclick="exportAllBackup()">全データ保存（在庫＋デッキ＋図鑑枠）</button>
+        <button type="button" onclick="document.getElementById('allBackupFile').click()">全データ復元</button>
+        <input type="file" id="allBackupFile" accept=".json" class="hidden" onchange="importAllBackup(event)">
+      </div>
+    </div>
+
+    <div class="count-info" id="countInfo"></div>
+
+    <div id="inventoryContainer"></div>
+  </div>
+
+  <!-- ==================== タブ2：20枚デッキ管理 ==================== -->
+  <div id="view-deck" class="hidden">
+    <div class="panel">
+      <div class="grid" style="align-items: end;">
+        <div class="field">
+          <label for="savedDeckSelect">保存済みデッキを選択</label>
+          <select id="savedDeckSelect" onchange="loadSelectedDeck()">
+            <option value="">（新規デッキ）</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="deckNameInput">デッキ名</label>
+          <input type="text" id="deckNameInput" placeholder="例：赤緑アグロ / 第1弾構築">
+        </div>
+        <div class="field">
+          <label for="maxCopiesSelect">同名カードの上限枚数</label>
+          <select id="maxCopiesSelect" onchange="renderDeck()">
+            <option value="2">2枚まで（蟲神器ルール）</option>
+            <option value="3">3枚まで</option>
+            <option value="4">4枚まで</option>
+            <option value="20">制限なし</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button type="button" class="primary" onclick="saveCurrentDeck()">このデッキを保存</button>
+        <button type="button" onclick="createNewDeck()">新規デッキ作成</button>
+        <button type="button" class="danger" onclick="deleteCurrentDeck()">選択中のデッキを削除</button>
+        <button type="button" onclick="copyDeckText()">デッキレシピをテキストコピー</button>
+      </div>
+    </div>
+
+    <div class="deck-layout">
+      <!-- 左：カードプールから追加 -->
+      <div class="panel">
+        <h2 style="font-size: 16px; margin-top: 0;">登録済みカードからデッキに追加</h2>
+        <div class="search-bar">
+          <input type="text" id="deckPoolSearch" oninput="renderDeckPool()" placeholder="カード名・効果・コストで検索...">
+          <select id="deckPoolColor" onchange="renderDeckPool()">
+            <option value="">すべての色</option>
+            <option value="赤">赤</option>
+            <option value="青">青</option>
+            <option value="緑">緑</option>
+            <option value="無">無</option>
+            <option value="強化">強化</option>
+            <option value="術カード">術カード</option>
+          </select>
+        </div>
+        <div style="max-height: 520px; overflow-y: auto; border-top: 1px solid #eee;">
+          <table>
+            <thead>
+              <tr>
+                <th>カード名</th>
+                <th>色/コスト</th>
+                <th>所持</th>
+                <th>追加</th>
+              </tr>
+            </thead>
+            <tbody id="deckPoolList"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 右：現在の20枚デッキ内容 -->
+      <div class="panel">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+          <h2 style="font-size: 16px; margin: 0;">現在のデッキリスト</h2>
+          <div id="deckCounter" class="deck-counter">0 / 20 枚</div>
+        </div>
+
+        <div id="deckSummary" class="deck-summary"></div>
+        <div id="currentDeckList" style="margin-top: 12px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== タブ3：カード図鑑 ==================== -->
+  <div id="view-dex" class="hidden">
+    <div class="panel">
+      <div class="search-bar" style="margin-bottom: 6px;">
+        <select id="dexSetFilter" onchange="renderDex()">
+          <option value="all">すべての弾＋プロモ枠</option>
+          <option value="set1">1弾（第1弾・全130種）</option>
+          <option value="set2">2弾（第2弾・全55種）</option>
+          <option value="set3">3弾（第3弾・全60種）</option>
+          <option value="set4">4弾（第4弾・全64種）</option>
+          <option value="set5">5弾（第5弾・全64種）</option>
+          <option value="set6">6弾（第6弾・全64種）</option>
+          <option value="set7">7弾（第7弾・全64種）</option>
+          <option value="set8">8弾（第8弾・全64種）</option>
+          <option value="promo">プロモ枠</option>
+        </select>
+        <select id="dexStatusFilter" onchange="renderDex()">
+          <option value="all">表示：すべて</option>
+          <option value="owned">表示：登録済みのみ</option>
+          <option value="missing">表示：未登録・空き枠のみ</option>
+        </select>
+      </div>
+      <div class="muted">※ カード管理の「収録弾（数字：1〜8）」と「番号（＝図鑑番号）」が連動しています。未登録枠をクリックすると、収録弾の数字と番号が入った状態で登録画面へ移動します。</div>
+
+      <!-- 全体コンプリート率サマリー -->
+      <div id="dexOverallSummary" class="dex-overall-box"></div>
+    </div>
+
+    <div id="dexContainer"></div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'custom_tcg_inventory_v1';
+    const DECK_STORAGE_KEY = 'custom_tcg_decks_v1';
+    const PROMO_SLOTS_KEY = 'custom_tcg_promo_slots_v1';
+    const EMPTY_SET_TOKEN = '__NO_SET__';
+
+    // 今後の拡張用：第9弾以降もここに { key, setNumber, setLabel, title, total } を追加するだけで連動
+    const DEX_SETS = [
+      { key: 'set1', setNumber: 1, setLabel: '第1弾', title: '1弾（第1弾）図鑑', total: 130 },
+      { key: 'set2', setNumber: 2, setLabel: '第2弾', title: '2弾（第2弾）図鑑', total: 55 },
+      { key: 'set3', setNumber: 3, setLabel: '第3弾', title: '3弾（第3弾）図鑑', total: 60 },
+      { key: 'set4', setNumber: 4, setLabel: '第4弾', title: '4弾（第4弾）図鑑', total: 64 },
+      { key: 'set5', setNumber: 5, setLabel: '第5弾', title: '5弾（第5弾）図鑑', total: 64 },
+      { key: 'set6', setNumber: 6, setLabel: '第6弾', title: '6弾（第6弾）図鑑', total: 64 },
+      { key: 'set7', setNumber: 7, setLabel: '第7弾', title: '7弾（第7弾）図鑑', total: 64 },
+      { key: 'set8', setNumber: 8, setLabel: '第8弾', title: '8弾（第8弾）図鑑', total: 64 }
+    ];
+
+    let cards = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+    let decks = JSON.parse(localStorage.getItem(DECK_STORAGE_KEY) || '[]');
+    let customPromoSlots = JSON.parse(localStorage.getItem(PROMO_SLOTS_KEY) || '[]');
+    let currentDeck = { id: null, name: '', items: [] };
+
+    const COLOR_TYPES = ['赤', '青', '緑', '無'];
+    const COLOR_ORDER = { '赤': 1, '青': 2, '緑': 3, '無': 4, '強化': 5, '術カード': 6 };
+    const RARITY_ORDER = { 'N': 1, 'R': 2, 'SR': 3, 'UR': 4, 'LR': 5 };
+
+    let bracketSkillDict = new Map();
+
+    function savePromoSlotsStorage() {
+      localStorage.setItem(PROMO_SLOTS_KEY, JSON.stringify(customPromoSlots));
+    }
+
+    function toHalfWidthDigits(str) {
+      return String(str || '').replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0));
+    }
+
+    // 「収録弾」欄の数字（例: "1", "１", "第1弾", "1弾"）から弾番号（1, 2, ...）を抽出
+    function extractSetNumber(val) {
+      const s = toHalfWidthDigits(String(val || '')).trim().toLowerCase();
+      if (!s) return null;
+      const m = s.match(/^(?:第)?\s*0*(\d+)\s*(?:弾)?$/);
+      if (m) return parseInt(m[1], 10);
+      const anyNum = s.match(/(?:第)?0*(\d+)弾/);
+      if (anyNum) return parseInt(anyNum[1], 10);
+      return null;
+    }
+
+    function findDexSetByName(setName) {
+      const setNum = extractSetNumber(setName);
+      if (!setNum) return null;
+      return DEX_SETS.find(d => d.setNumber === setNum) || null;
+    }
+
+    function normalizeSetKey(val) {
+      const s = toHalfWidthDigits(String(val || '')).trim().toLowerCase();
+      if (!s) return '';
+      const setNum = extractSetNumber(s);
+      if (setNum) return `set_${setNum}`;
+      if (s.includes('プロモ') || s.includes('promo') || s === 'pr') return 'promo';
+      return s;
+    }
+
+    function normalizeCardNumberKey(val) {
+      const s = toHalfWidthDigits(String(val || '')).trim();
+      if (!s) return '';
+      const headNum = s.match(/^\s*(?:no\.?\s*)?0*(\d+)/i);
+      if (headNum) return String(parseInt(headNum[1], 10));
+      return s.toLowerCase();
+    }
+
+    function extractSlotNumber(val) {
+      const s = toHalfWidthDigits(String(val || '')).trim();
+      if (!s) return null;
+      const m = s.match(/^\s*(?:no\.?\s*)?0*(\d+)/i);
+      return m ? parseInt(m[1], 10) : null;
+    }
+
+    function isPromoCard(c) {
+      const s = toHalfWidthDigits(String(c.setName || '')).trim().toLowerCase();
+      const num = toHalfWidthDigits(String(c.cardNumber || '')).trim().toLowerCase();
+      if (s.includes('プロモ') || s.includes('promo') || s === 'pr') return true;
+      if (/^pr[-_\s]?\d+/i.test(num) || num.includes('promo') || num.includes('プロモ')) return true;
+      return false;
+    }
+
+    function formatSetDisplay(setName) {
+      const sTrim = toHalfWidthDigits(String(setName || '')).trim();
+      if (!sTrim) return '';
+      const setDef = findDexSetByName(sTrim);
+      if (setDef) {
+        return `${setDef.setNumber}（${setDef.setLabel}）`;
+      }
+      return sTrim;
+    }
+
+    function formatPercentText(owned, total) {
+      if (!total || total <= 0) return '0.0%';
+      const raw = (owned / total) * 100;
+      if (owned === total) return '100%';
+      return `${raw.toFixed(1)}%`;
+    }
+
+    // カード管理の番号と図鑑番号の連動ステータスを取得
+    function getDexPositionInfo(card) {
+      if (isPromoCard(card)) {
+        const label = String(card.cardNumber || '').trim();
+        return {
+          isLinked: true,
+          badgeText: label ? `図鑑連動：プロモ (${label})` : '図鑑連動：プロモ枠'
+        };
+      }
+      const setDef = findDexSetByName(card.setName);
+      const slotNum = extractSlotNumber(card.cardNumber);
+      if (setDef && slotNum && slotNum >= 1 && slotNum <= setDef.total) {
+        return {
+          isLinked: true,
+          setDef,
+          slotNum,
+          badgeText: `図鑑：${setDef.setNumber}弾 No.${slotNum}/${setDef.total}`
+        };
+      }
+      if (setDef && slotNum && slotNum > setDef.total) {
+        return {
+          isLinked: false,
+          outOfRange: true,
+          badgeText: `※ ${setDef.setNumber}弾の上限(${setDef.total})を超えています`
+        };
+      }
+      return { isLinked: false, badgeText: '' };
+    }
+
+    function updateDexLinkHint() {
+      const hintEl = document.getElementById('dexLinkHint');
+      const setName = document.getElementById('setName').value;
+      const cardNumber = document.getElementById('cardNumber').value;
+      const info = getDexPositionInfo({ setName, cardNumber });
+      if (info.badgeText) {
+        hintEl.textContent = info.isLinked ? `✓ ${info.badgeText} と連動します` : info.badgeText;
+        hintEl.style.color = info.outOfRange ? '#c5221f' : '#1a73e8';
+      } else {
+        hintEl.textContent = '';
+      }
+    }
+
+    // 重複警告判定：
+    // 1. 同じ収録弾（数字）＋同じ図鑑番号が被っている場合
+    // 2. 色付きカード：名前一致＋他2項目以上一致
+    // 3. 強化・術カード：名前一致＋レアリティ一致
+    function checkDuplicateWarning() {
+      const alertEl = document.getElementById('duplicateWarning');
+      const editId = document.getElementById('editId').value;
+      const color = document.getElementById('color').value;
+      const isColorCard = COLOR_TYPES.includes(color);
+
+      const inputName = document.getElementById('cardName').value.trim().toLowerCase();
+      const inputRarity = document.getElementById('rarity').value.trim().toLowerCase();
+      const inputCost = String(document.getElementById('cost').value ?? '').trim().toLowerCase();
+      const inputHp = isColorCard ? document.getElementById('hp').value.trim().toLowerCase() : '';
+      const inputSetKey = normalizeSetKey(document.getElementById('setName').value);
+      const inputNumKey = normalizeCardNumberKey(document.getElementById('cardNumber').value);
+
+      const s1 = stripBrackets(document.getElementById('skill1Name').value).toLowerCase();
+      const s2 = stripBrackets(document.getElementById('skill2Name').value).toLowerCase();
+      const inputSkillNames = new Set([s1, s2].filter(Boolean));
+
+      const matches = [];
+
+      for (const c of cards) {
+        if (editId && String(c.id) === String(editId)) continue;
+
+        const cSetKey = normalizeSetKey(c.setName);
+        const cNumKey = normalizeCardNumberKey(c.cardNumber);
+        const sameSetAndNum = Boolean(inputSetKey && inputNumKey && cSetKey === inputSetKey && cNumKey === inputNumKey);
+
+        const cName = String(c.cardName || '').trim().toLowerCase();
+        const sameName = Boolean(inputName && cName && inputName === cName);
+
+        if (sameSetAndNum) {
+          const reasons = ['収録弾', '図鑑番号'];
+          if (sameName) reasons.push('カード名');
+          matches.push({ card: c, matchedFields: reasons, isSetNumDup: true });
+          continue;
+        }
+
+        if (!sameName) continue;
+
+        const cIsColorCard = COLOR_TYPES.includes(c.color);
+        const cRarity = String(c.rarity || '').trim().toLowerCase();
+
+        if (!isColorCard || !cIsColorCard) {
+          if (inputRarity && cRarity && inputRarity === cRarity) {
+            matches.push({ card: c, matchedFields: ['カード名', 'レアリティ'], isSetNumDup: false });
+          }
+          continue;
+        }
+
+        const otherMatchedFields = [];
+
+        if (inputRarity && cRarity && inputRarity === cRarity) {
+          otherMatchedFields.push('レアリティ');
+        }
+
+        const cCost = String(c.cost ?? '').trim().toLowerCase();
+        if (inputCost !== '' && cCost !== '' && inputCost === cCost) {
+          otherMatchedFields.push('コスト');
+        }
+
+        const cHpVal = String(c.hp ?? c.hp1 ?? '').trim().toLowerCase();
+        if (inputHp && cHpVal && inputHp === cHpVal) {
+          otherMatchedFields.push('体力');
+        }
+
+        const cSkills = [
+          stripBrackets(c.skill1Name).toLowerCase(),
+          stripBrackets(c.skill2Name).toLowerCase()
+        ].filter(Boolean);
+        if (inputSkillNames.size > 0 && cSkills.some(sk => inputSkillNames.has(sk))) {
+          otherMatchedFields.push('わざ名');
+        }
+
+        if (otherMatchedFields.length >= 2) {
+          matches.push({ card: c, matchedFields: ['カード名', ...otherMatchedFields], isSetNumDup: false });
+        }
+      }
+
+      if (matches.length === 0) {
+        alertEl.classList.add('hidden');
+        alertEl.innerHTML = '';
+        return;
+      }
+
+      const itemsHtml = matches.slice(0, 6).map(({ card, matchedFields, isSetNumDup }) => {
+        const setDisp = card.setName ? `弾:${formatSetDisplay(card.setName)}` : '';
+        const numDisp = card.cardNumber ? `No.${extractSlotNumber(card.cardNumber) ?? card.cardNumber}` : '';
+        const setInfo = [setDisp, numDisp].filter(Boolean).join(' / ') || '収録弾・番号なし';
+        const tagText = isSetNumDup ? '【同じ収録弾・番号が重複】' : '【カード情報の一致】';
+        return `
+          <div class="dup-alert-item">
+            <strong>${escapeHtml(tagText)} ${escapeHtml(card.cardName)}</strong>（${escapeHtml(setInfo)} / 所持: ${card.qty ?? 0}枚）<br>
+            一致項目：<strong>${escapeHtml(matchedFields.join('・'))}</strong>
+          </div>
+        `;
+      }).join('');
+
+      const extraNote = matches.length > 6
+        ? `<div class="muted" style="margin-top:6px;">ほか ${matches.length - 6} 件の重複・一致候補があります。</div>`
+        : '';
+
+      alertEl.innerHTML = `
+        <div><strong>⚠ 重複・被り警告</strong>：同じ収録弾＋図鑑番号、または一致条件を満たす登録データがあります。確認してください。</div>
+        ${itemsHtml}
+        ${extraNote}
+      `;
+      alertEl.classList.remove('hidden');
+    }
+
+    function rebuildBracketSkillSuggestions() {
+      const map = new Map();
+      for (const c of cards) {
+        if (c.skill1Bracket && c.skill1Name) {
+          const clean1 = stripBrackets(c.skill1Name);
+          if (clean1 && (!map.has(clean1) || (!map.get(clean1) && c.skill1Effect))) {
+            map.set(clean1, c.skill1Effect || '');
+          }
+        }
+        if (c.skill2Bracket && c.skill2Name) {
+          const clean2 = stripBrackets(c.skill2Name);
+          if (clean2 && (!map.has(clean2) || (!map.get(clean2) && c.skill2Effect))) {
+            map.set(clean2, c.skill2Effect || '');
+          }
+        }
+      }
+      bracketSkillDict = map;
+
+      const datalist = document.getElementById('bracketSkillSuggestions');
+      datalist.innerHTML = '';
+      for (const [skillName, effectText] of map.entries()) {
+        const opt = document.createElement('option');
+        opt.value = `＜${skillName}＞`;
+        if (effectText) {
+          opt.label = effectText.length > 40 ? effectText.slice(0, 40) + '…' : effectText;
+        }
+        datalist.appendChild(opt);
+      }
+    }
+
+    function handleSkillNameInput(inputId, checkboxId, effectId) {
+      const input = document.getElementById(inputId);
+      const checkbox = document.getElementById(checkboxId);
+      const effectEl = document.getElementById(effectId);
+      const hintId = inputId === 'skill1Name' ? 'skill1Hint' : 'skill2Hint';
+      const hintEl = document.getElementById(hintId);
+
+      const raw = input.value.trim();
+      const hasBrackets = /^[＜<].+[＞>]$/.test(raw);
+      const clean = stripBrackets(raw);
+
+      if (!clean) {
+        hintEl.textContent = '';
+        return;
+      }
+
+      if (bracketSkillDict.has(clean)) {
+        if (hasBrackets || checkbox.checked) {
+          checkbox.checked = true;
+          input.value = `＜${clean}＞`;
+          updateFormVisibility();
+          const savedEffect = bracketSkillDict.get(clean);
+          if (savedEffect && !effectEl.value.trim()) {
+            effectEl.value = savedEffect;
+            hintEl.textContent = `✓ 過去の「＜${clean}＞」の効果を自動入力しました（必要に応じて編集できます）`;
+          } else if (savedEffect) {
+            hintEl.textContent = `✓ 過去の「＜${clean}＞」と一致しました`;
+          }
+        } else {
+          hintEl.textContent = `💡 過去に「＜${clean}＞」の登録があります（チェックを入れると効果を引用できます）`;
+        }
+      } else {
+        hintEl.textContent = '';
+      }
+    }
+
+    function toggleSkillBracket(inputId, checkboxId) {
+      const input = document.getElementById(inputId);
+      const checked = document.getElementById(checkboxId).checked;
+      const clean = stripBrackets(input.value);
+      if (checked) {
+        input.value = clean ? `＜${clean}＞` : '';
+        const effectId = inputId === 'skill1Name' ? 'skill1Effect' : 'skill2Effect';
+        handleSkillNameInput(inputId, checkboxId, effectId);
+      } else {
+        input.value = clean;
+      }
+    }
+
+    function syncSkillBracket(inputId, checkboxId) {
+      const input = document.getElementById(inputId);
+      const checked = document.getElementById(checkboxId).checked;
+      const raw = input.value.trim();
+      if (!raw) return;
+      const clean = stripBrackets(raw);
+      if (checked) {
+        input.value = clean ? `＜${clean}＞` : '';
+      }
+    }
+
+    function switchTab(tab) {
+      document.getElementById('view-inventory').classList.toggle('hidden', tab !== 'inventory');
+      document.getElementById('view-deck').classList.toggle('hidden', tab !== 'deck');
+      document.getElementById('view-dex').classList.toggle('hidden', tab !== 'dex');
+
+      document.getElementById('tabBtn-inventory').classList.toggle('active', tab === 'inventory');
+      document.getElementById('tabBtn-deck').classList.toggle('active', tab === 'deck');
+      document.getElementById('tabBtn-dex').classList.toggle('active', tab === 'dex');
+
+      if (tab === 'deck') {
+        refreshDeckSelector();
+        renderDeckPool();
+        renderDeck();
+      } else if (tab === 'dex') {
+        renderDex();
+      } else {
+        refreshSetFilter();
+        renderTable();
+      }
+    }
+
+    // 図鑑の未登録枠をクリックしたときに、収録弾（数字）と図鑑番号を自動セットして登録フォームを開く
+    function startRegisterFromDex(setValue, cardNumber) {
+      switchTab('inventory');
+      resetForm();
+      document.getElementById('setName').value = String(setValue);
+      document.getElementById('cardNumber').value = String(cardNumber);
+      updateDexLinkHint();
+      checkDuplicateWarning();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      document.getElementById('cardName').focus();
+    }
+
+    /* ==================== 図鑑タブ用ロジック ==================== */
+
+    function addPromoSlot() {
+      const label = prompt('追加するプロモ枠の番号・名称を入力してください（例：PR-01 / 店舗大会プロモ）');
+      if (!label || !label.trim()) return;
+      const clean = label.trim();
+      if (!customPromoSlots.includes(clean)) {
+        customPromoSlots.push(clean);
+        savePromoSlotsStorage();
+      }
+      renderDex();
+    }
+
+    function buildSetSlotMap(setDef) {
+      const slotMap = new Map();
+      for (const c of cards) {
+        if (isPromoCard(c)) continue;
+        const cSetNum = extractSetNumber(c.setName);
+        if (cSetNum !== setDef.setNumber) continue;
+        const slotNum = extractSlotNumber(c.cardNumber);
+        if (slotNum && slotNum >= 1 && slotNum <= setDef.total && !slotMap.has(slotNum)) {
+          slotMap.set(slotNum, c);
+        }
+      }
+      return slotMap;
+    }
+
+    function renderDexOverallSummary() {
+      const summaryBox = document.getElementById('dexOverallSummary');
+      let grandOwned = 0;
+      let grandTotal = 0;
+      const chipHtmlList = [];
+
+      for (const s of DEX_SETS) {
+        const slotMap = buildSetSlotMap(s);
+        const owned = slotMap.size;
+        grandOwned += owned;
+        grandTotal += s.total;
+        const rateStr = formatPercentText(owned, s.total);
+        const isComp = owned === s.total;
+        chipHtmlList.push(`
+          <span class="dex-mini-chip ${isComp ? 'complete' : ''}">
+            ${s.setNumber}弾：${owned}/${s.total}（${rateStr}）
+          </span>
+        `);
+      }
+
+      const promoCount = cards.filter(isPromoCard).length;
+      const grandRateNum = grandTotal > 0 ? Math.min(100, (grandOwned / grandTotal) * 100) : 0;
+      const grandRateStr = formatPercentText(grandOwned, grandTotal);
+      const isGrandComplete = grandOwned === grandTotal && grandTotal > 0;
+      const remaining = Math.max(0, grandTotal - grandOwned);
+
+      summaryBox.innerHTML = `
+        <div class="dex-overall-top">
+          <div>
+            <strong>全弾総合コンプリート率（第1弾〜第8弾）</strong>
+            <div class="muted">登録済：${grandOwned} / ${grandTotal} 種（未登録：あと ${remaining} 種 ／ プロモ登録済：${promoCount} 種）</div>
+          </div>
+          <div class="dex-overall-rate ${isGrandComplete ? 'complete' : ''}">
+            ${isGrandComplete ? '🎉 ' : ''}コンプリート率：${grandRateStr}
+          </div>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill ${isGrandComplete ? 'complete' : ''}" style="width: ${grandRateNum.toFixed(2)}%;"></div>
+        </div>
+        <div class="dex-mini-chips">${chipHtmlList.join('')}</div>
+      `;
+    }
+
+    function renderNumberedSetSection(setDef, statusFilter) {
+      const slotMap = buildSetSlotMap(setDef);
+      const ownedCount = slotMap.size;
+      const remainingCount = Math.max(0, setDef.total - ownedCount);
+      const rateNum = setDef.total > 0 ? Math.min(100, (ownedCount / setDef.total) * 100) : 0;
+      const rateStr = formatPercentText(ownedCount, setDef.total);
+      const isComplete = ownedCount === setDef.total;
+
+      const slotsHtml = [];
+      for (let num = 1; num <= setDef.total; num++) {
+        const found = slotMap.get(num);
+        if (statusFilter === 'owned' && !found) continue;
+        if (statusFilter === 'missing' && found) continue;
+
+        if (found) {
+          slotsHtml.push(`
+            <div class="dex-slot" onclick="switchTab('inventory'); editCard(${found.id});" title="クリックしてカード管理で編集">
+              <div class="dex-num">No.${num} / ${setDef.total}</div>
+              <div class="dex-name">${escapeHtml(found.cardName)}</div>
+              <div class="dex-meta">
+                <span><span class="badge badge-${escapeHtml(found.color)}">${escapeHtml(found.color)}</span> ${escapeHtml(found.rarity || '')}</span>
+                <strong>${found.qty ?? 0}枚</strong>
+              </div>
+            </div>
+          `);
+        } else {
+          slotsHtml.push(`
+            <div class="dex-slot missing" onclick="startRegisterFromDex('${setDef.setNumber}', '${num}')" title="クリックして 収録弾:${setDef.setNumber} No.${num} を新規登録">
+              <div class="dex-num">No.${num} / ${setDef.total}</div>
+              <div class="dex-name">未登録</div>
+              <div class="dex-meta"><span>＋ クリックで登録</span></div>
+            </div>
+          `);
+        }
+      }
+
+      const bodyContent = slotsHtml.length > 0
+        ? `<div class="dex-grid">${slotsHtml.join('')}</div>`
+        : `<div class="muted">該当するスロットがありません。</div>`;
+
+      return `
+        <div class="panel">
+          <div class="dex-header">
+            <h2 style="font-size: 16px; margin: 0;">${escapeHtml(setDef.title)}（全${setDef.total}種）</h2>
+            <div class="dex-progress ${isComplete ? 'complete' : ''}">
+              コンプリート率：${rateStr}（${ownedCount} / ${setDef.total} 種・残り ${remainingCount} 種）
+            </div>
+          </div>
+          <div class="dex-section-bar">
+            <div class="progress-track">
+              <div class="progress-fill ${isComplete ? 'complete' : ''}" style="width: ${rateNum.toFixed(2)}%;"></div>
+            </div>
+          </div>
+          ${bodyContent}
+        </div>
+      `;
+    }
+
+    function renderPromoSection(statusFilter) {
+      const promoCards = cards.filter(isPromoCard);
+      const promoEntries = [];
+      const matchedCardIds = new Set();
+
+      const slotLabels = Array.from(new Set([
+        ...customPromoSlots,
+        ...promoCards.map(c => (c.cardNumber || '').trim()).filter(Boolean)
+      ]));
+
+      for (const label of slotLabels) {
+        const labelKey = normalizeCardNumberKey(label);
+        const found = promoCards.find(c => {
+          const cNum = (c.cardNumber || '').trim();
+          return cNum === label || (labelKey && normalizeCardNumberKey(cNum) === labelKey);
+        });
+        if (found) matchedCardIds.add(found.id);
+        promoEntries.push({ label, card: found || null, isReservedOnly: !found });
+      }
+
+      for (const c of promoCards) {
+        if (!matchedCardIds.has(c.id)) {
+          promoEntries.push({
+            label: (c.cardNumber || '').trim() || c.cardName,
+            card: c,
+            isReservedOnly: false
+          });
+        }
+      }
+
+      const slotsHtml = [];
+      for (const entry of promoEntries) {
+        if (statusFilter === 'owned' && !entry.card) continue;
+        if (statusFilter === 'missing' && entry.card) continue;
+
+        if (entry.card) {
+          slotsHtml.push(`
+            <div class="dex-slot" onclick="switchTab('inventory'); editCard(${entry.card.id});" title="クリックしてカード管理で編集">
+              <div class="dex-num">${escapeHtml(entry.label)}</div>
+              <div class="dex-name">${escapeHtml(entry.card.cardName)}</div>
+              <div class="dex-meta">
+                <span><span class="badge badge-${escapeHtml(entry.card.color)}">${escapeHtml(entry.card.color)}</span> ${escapeHtml(entry.card.rarity || '')}</span>
+                <strong>${entry.card.qty ?? 0}枚</strong>
+              </div>
+            </div>
+          `);
+        } else {
+          const safeLabel = entry.label.replace(/'/g, "\\'");
+          slotsHtml.push(`
+            <div class="dex-slot promo-reserved" onclick="startRegisterFromDex('プロモ', '${safeLabel}')" title="クリックしてプロモ枠(${escapeHtml(entry.label)})を登録">
+              <div class="dex-num">${escapeHtml(entry.label)}</div>
+              <div class="dex-name">プロモ空き枠</div>
+              <div class="dex-meta"><span>＋ クリックで登録</span></div>
+            </div>
+          `);
+        }
+      }
+
+      const totalPromoSlots = promoEntries.length;
+      const promoRateStr = totalPromoSlots > 0 ? formatPercentText(promoCards.length, totalPromoSlots) : '-';
+
+      const bodyContent = slotsHtml.length > 0
+        ? `<div class="dex-grid">${slotsHtml.join('')}</div>`
+        : `<div class="muted">プロモ枠はまだありません。「＋ プロモ枠を追加」から枠を確保するか、収録弾に「プロモ」を指定してカードを登録してください。</div>`;
+
+      return `
+        <div class="panel">
+          <div class="dex-header">
+            <h2 style="font-size: 16px; margin: 0;">プロモカード枠</h2>
+            <div class="dex-header-right">
+              <div class="dex-progress">達成率：${promoRateStr}（登録済：${promoCards.length} / 確保枠：${totalPromoSlots} 枠）</div>
+              <button type="button" onclick="addPromoSlot()">＋ プロモ枠を追加</button>
+            </div>
+          </div>
+          ${bodyContent}
+        </div>
+      `;
+    }
+
+    function renderDex() {
+      renderDexOverallSummary();
+
+      const setFilter = document.getElementById('dexSetFilter').value;
+      const statusFilter = document.getElementById('dexStatusFilter').value;
+      const container = document.getElementById('dexContainer');
+
+      const parts = [];
+      if (setFilter === 'all') {
+        for (const s of DEX_SETS) {
+          parts.push(renderNumberedSetSection(s, statusFilter));
+        }
+        parts.push(renderPromoSection(statusFilter));
+      } else if (setFilter === 'promo') {
+        parts.push(renderPromoSection(statusFilter));
+      } else {
+        const foundSet = DEX_SETS.find(s => s.key === setFilter);
+        if (foundSet) {
+          parts.push(renderNumberedSetSection(foundSet, statusFilter));
+        }
+      }
+
+      container.innerHTML = parts.join('');
+    }
+
+    function updateFormVisibility() {
+      const color = document.getElementById('color').value;
+      const isColorCard = COLOR_TYPES.includes(color);
+
+      const colorOnlyIds = [
+        'field-hp',
+        'field-skill1Name', 'field-skill1Power', 'field-skill1Effect',
+        'field-skill2Name', 'field-skill2Power', 'field-skill2Effect'
+      ];
+      colorOnlyIds.forEach(id => {
+        document.getElementById(id).classList.toggle('hidden', !isColorCard);
+      });
+
+      document.getElementById('field-cardEffect').classList.toggle('hidden', isColorCard);
+
+      if (isColorCard) {
+        const s1Bracket = document.getElementById('skill1Bracket').checked;
+        document.getElementById('field-skill1Power').classList.toggle('hidden', s1Bracket);
+
+        const s2NameClean = stripBrackets(document.getElementById('skill2Name').value);
+        const hasSkill2 = s2NameClean !== '';
+        const s2Bracket = document.getElementById('skill2Bracket').checked;
+
+        document.getElementById('field-skill2Power').classList.toggle('hidden', !hasSkill2 || s2Bracket);
+        document.getElementById('field-skill2Effect').classList.toggle('hidden', !hasSkill2);
+      }
+    }
+
+    function saveStorage() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(cards));
+    }
+
+    function saveDeckStorage() {
+      localStorage.setItem(DECK_STORAGE_KEY, JSON.stringify(decks));
+    }
+
+    function stripBrackets(name) {
+      return String(name || '').trim().replace(/^[＜<]+|[＞>]+$/g, '');
+    }
+
+    function saveCard(e) {
+      e.preventDefault();
+      const editId = document.getElementById('editId').value;
+      const color = document.getElementById('color').value;
+      const isColorCard = COLOR_TYPES.includes(color);
+
+      const s1Bracket = document.getElementById('skill1Bracket').checked;
+      const s1NameClean = stripBrackets(document.getElementById('skill1Name').value);
+
+      const s2Bracket = document.getElementById('skill2Bracket').checked;
+      const s2NameClean = stripBrackets(document.getElementById('skill2Name').value);
+
+      // 収録弾が数字（例: "1", "2"）の場合は数字のまま保持し、番号も図鑑番号と一致させる
+      const rawSet = toHalfWidthDigits(document.getElementById('setName').value).trim();
+      const matchedDexSet = findDexSetByName(rawSet);
+      const normalizedSet = matchedDexSet ? String(matchedDexSet.setNumber) : rawSet;
+
+      const rawNum = toHalfWidthDigits(document.getElementById('cardNumber').value).trim();
+      const slotNum = extractSlotNumber(rawNum);
+      const normalizedNum = (matchedDexSet && slotNum) ? String(slotNum) : rawNum;
+
+      const cardData = {
+        id: editId ? Number(editId) : Date.now(),
+        cardName: document.getElementById('cardName').value.trim(),
+        rarity: document.getElementById('rarity').value,
+        cost: document.getElementById('cost').value,
+        color: color,
+        hp: isColorCard ? document.getElementById('hp').value.trim() : '',
+        skill1Name: isColorCard ? s1NameClean : '',
+        skill1Bracket: isColorCard ? s1Bracket : false,
+        skill1Power: (isColorCard && !s1Bracket) ? document.getElementById('skill1Power').value.trim() : '',
+        skill1Effect: isColorCard ? document.getElementById('skill1Effect').value.trim() : '',
+        skill2Name: isColorCard ? s2NameClean : '',
+        skill2Bracket: (isColorCard && s2NameClean !== '') ? s2Bracket : false,
+        skill2Power: (isColorCard && s2NameClean !== '' && !s2Bracket) ? document.getElementById('skill2Power').value.trim() : '',
+        skill2Effect: (isColorCard && s2NameClean !== '') ? document.getElementById('skill2Effect').value.trim() : '',
+        cardEffect: !isColorCard ? document.getElementById('cardEffect').value.trim() : '',
+        setName: normalizedSet,
+        cardNumber: normalizedNum,
+        qty: Math.max(0, parseInt(document.getElementById('qty').value, 10) || 0)
+      };
+
+      if (editId) {
+        const idx = cards.findIndex(c => c.id === Number(editId));
+        if (idx !== -1) cards[idx] = cardData;
+      } else {
+        cards.unshift(cardData);
+      }
+
+      saveStorage();
+      rebuildBracketSkillSuggestions();
+      resetForm();
+      refreshSetFilter();
+      renderTable();
+      if (!document.getElementById('view-dex').classList.contains('hidden')) {
+        renderDex();
+      }
+    }
+
+    function resetForm() {
+      document.getElementById('cardForm').reset();
+      document.getElementById('editId').value = '';
+      document.getElementById('qty').value = '1';
+      document.getElementById('skill1Hint').textContent = '';
+      document.getElementById('skill2Hint').textContent = '';
+      document.getElementById('dexLinkHint').textContent = '';
+      document.getElementById('submitBtn').textContent = 'カードを登録する';
+      updateFormVisibility();
+      checkDuplicateWarning();
+    }
+
+    function editCard(id) {
+      const c = cards.find(item => item.id === id);
+      if (!c) return;
+
+      document.getElementById('editId').value = c.id;
+      document.getElementById('cardName').value = c.cardName || '';
+      document.getElementById('rarity').value = c.rarity || 'N';
+      document.getElementById('cost').value = (c.cost !== undefined && c.cost !== '') ? String(c.cost) : '0';
+      document.getElementById('color').value = c.color || '赤';
+      document.getElementById('hp').value = c.hp ?? c.hp1 ?? '';
+
+      const s1Clean = stripBrackets(c.skill1Name);
+      document.getElementById('skill1Bracket').checked = !!c.skill1Bracket;
+      document.getElementById('skill1Name').value = (c.skill1Bracket && s1Clean) ? `＜${s1Clean}＞` : s1Clean;
+      document.getElementById('skill1Power').value = c.skill1Power || '';
+      document.getElementById('skill1Effect').value = c.skill1Effect || '';
+      document.getElementById('skill1Hint').textContent = '';
+
+      const s2Clean = stripBrackets(c.skill2Name);
+      document.getElementById('skill2Bracket').checked = !!c.skill2Bracket;
+      document.getElementById('skill2Name').value = (c.skill2Bracket && s2Clean) ? `＜${s2Clean}＞` : s2Clean;
+      document.getElementById('skill2Power').value = c.skill2Power || '';
+      document.getElementById('skill2Effect').value = c.skill2Effect || '';
+      document.getElementById('skill2Hint').textContent = '';
+
+      document.getElementById('cardEffect').value = c.cardEffect || '';
+      document.getElementById('setName').value = c.setName || '';
+      document.getElementById('cardNumber').value = c.cardNumber || '';
+      document.getElementById('qty').value = c.qty ?? 1;
+
+      document.getElementById('submitBtn').textContent = '変更を保存する';
+      updateFormVisibility();
+      updateDexLinkHint();
+      checkDuplicateWarning();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function changeQty(id, delta) {
+      const c = cards.find(item => item.id === id);
+      if (!c) return;
+      c.qty = Math.max(0, (c.qty || 0) + delta);
+      saveStorage();
+      renderTable();
+      if (!document.getElementById('view-dex').classList.contains('hidden')) {
+        renderDex();
+      }
+    }
+
+    function deleteCard(id) {
+      if (!confirm('このカードを削除しますか？')) return;
+      cards = cards.filter(item => item.id !== id);
+      saveStorage();
+      rebuildBracketSkillSuggestions();
+      refreshSetFilter();
+      renderTable();
+      checkDuplicateWarning();
+      if (!document.getElementById('view-dex').classList.contains('hidden')) {
+        renderDex();
+      }
+    }
+
+    function refreshSetFilter() {
+      const sel = document.getElementById('filterSet');
+      const prev = sel.value;
+      const rawSets = Array.from(new Set(
+        cards.map(c => toHalfWidthDigits(String(c.setName || '')).trim()).filter(Boolean)
+      )).sort((a, b) => {
+        const na = extractSetNumber(a);
+        const nb = extractSetNumber(b);
+        if (na !== null && nb !== null) return na - nb;
+        if (na !== null) return -1;
+        if (nb !== null) return 1;
+        return a.localeCompare(b, 'ja');
+      });
+
+      const hasEmptySet = cards.some(c => !(c.setName || '').trim());
+
+      sel.innerHTML = '<option value="">すべての収録弾</option>';
+      for (const sVal of rawSets) {
+        const opt = document.createElement('option');
+        opt.value = sVal;
+        opt.textContent = `収録弾：${formatSetDisplay(sVal)}`;
+        sel.appendChild(opt);
+      }
+      if (hasEmptySet) {
+        const opt = document.createElement('option');
+        opt.value = EMPTY_SET_TOKEN;
+        opt.textContent = '収録弾：（未入力）';
+        sel.appendChild(opt);
+      }
+      if ([...sel.options].some(o => o.value === prev)) {
+        sel.value = prev;
+      } else {
+        sel.value = '';
+      }
+    }
+
+    function parseCardNumber(numStr) {
+      const s = toHalfWidthDigits(String(numStr || '')).trim();
+      if (!s) return { num: Number.POSITIVE_INFINITY, raw: '' };
+      const match = s.match(/(\d+)/);
+      return {
+        num: match ? parseInt(match[1], 10) : Number.POSITIVE_INFINITY,
+        raw: s
+      };
+    }
+
+    function sortCardsList(list, sortKey) {
+      const arr = [...list];
+      arr.sort((a, b) => {
+        switch (sortKey) {
+          case 'numberAsc': {
+            const pa = parseCardNumber(a.cardNumber);
+            const pb = parseCardNumber(b.cardNumber);
+            if (pa.num !== pb.num) return pa.num - pb.num;
+            return pa.raw.localeCompare(pb.raw, 'ja');
+          }
+          case 'numberDesc': {
+            const pa = parseCardNumber(a.cardNumber);
+            const pb = parseCardNumber(b.cardNumber);
+            if (pa.num !== pb.num) return pb.num - pa.num;
+            return pb.raw.localeCompare(pa.raw, 'ja');
+          }
+          case 'costAsc':
+            return Number(a.cost ?? 99) - Number(b.cost ?? 99);
+          case 'costDesc':
+            return Number(b.cost ?? -1) - Number(a.cost ?? -1);
+          case 'colorOrder':
+            return (COLOR_ORDER[a.color] ?? 99) - (COLOR_ORDER[b.color] ?? 99);
+          case 'rarityAsc':
+            return (RARITY_ORDER[a.rarity] ?? 99) - (RARITY_ORDER[b.rarity] ?? 99);
+          case 'rarityDesc':
+            return (RARITY_ORDER[b.rarity] ?? -1) - (RARITY_ORDER[a.rarity] ?? -1);
+          case 'qtyDesc':
+            return (b.qty ?? 0) - (a.qty ?? 0);
+          case 'qtyAsc':
+            return (a.qty ?? 0) - (b.qty ?? 0);
+          case 'nameAsc':
+            return (a.cardName || '').localeCompare(b.cardName || '', 'ja');
+          default:
+            return 0;
+        }
+      });
+      return arr;
+    }
+
+    function formatSkillName(name, isBracket) {
+      if (!name) return '';
+      const clean = stripBrackets(name);
+      return isBracket ? `＜${clean}＞` : clean;
+    }
+
+    function buildRowsHtml(rowsList) {
+      return rowsList.map(c => {
+        const isColorCard = COLOR_TYPES.includes(c.color);
+        let effectHtml = '';
+
+        if (isColorCard) {
+          if (c.skill1Name || c.skill1Effect) {
+            const s1Title = formatSkillName(c.skill1Name, c.skill1Bracket);
+            const s1Pow = (!c.skill1Bracket && c.skill1Power) ? ` [${escapeHtml(c.skill1Power)}]` : '';
+            effectHtml += `<div class="skill-block"><strong>${escapeHtml(s1Title)}${s1Pow}</strong>`;
+            if (c.skill1Effect) effectHtml += `<div class="muted">${escapeHtml(c.skill1Effect)}</div>`;
+            effectHtml += `</div>`;
+          }
+          if (c.skill2Name) {
+            const s2Title = formatSkillName(c.skill2Name, c.skill2Bracket);
+            const s2Pow = (!c.skill2Bracket && c.skill2Power) ? ` [${escapeHtml(c.skill2Power)}]` : '';
+            effectHtml += `<div class="skill-block"><strong>${escapeHtml(s2Title)}${s2Pow}</strong>`;
+            if (c.skill2Effect) effectHtml += `<div class="muted">${escapeHtml(c.skill2Effect)}</div>`;
+            effectHtml += `</div>`;
+          }
+        } else {
+          effectHtml = c.cardEffect ? `<div>${escapeHtml(c.cardEffect)}</div>` : '<span class="muted">（効果なし）</span>';
+        }
+
+        const hpVal = c.hp ?? c.hp1 ?? '';
+        const hpText = isColorCard ? (hpVal ? escapeHtml(hpVal) : '-') : '-';
+        const costText = (c.cost !== undefined && c.cost !== '') ? escapeHtml(c.cost) : '-';
+
+        const dexInfo = getDexPositionInfo(c);
+        const slotNum = extractSlotNumber(c.cardNumber);
+        const displayNum = (dexInfo.setDef && slotNum)
+          ? `No.${slotNum}`
+          : (c.cardNumber || '-');
+
+        const setDisp = c.setName ? `弾: ${formatSetDisplay(c.setName)}` : '';
+
+        return `
+          <tr>
+            <td>
+              <div><strong>${escapeHtml(displayNum)}</strong></div>
+              <div class="muted">${escapeHtml(setDisp)}</div>
+              ${dexInfo.badgeText ? `<div class="dex-tag">${escapeHtml(dexInfo.badgeText)}</div>` : ''}
+            </td>
+            <td>
+              <span class="badge badge-${escapeHtml(c.color)}">${escapeHtml(c.color)}</span>
+              <div style="margin-top:4px;">コスト: ${costText}</div>
+            </td>
+            <td>
+              <strong>${escapeHtml(c.cardName)}</strong>
+              <div class="muted">${escapeHtml(c.rarity || '')}</div>
+            </td>
+            <td>${hpText}</td>
+            <td>${effectHtml || '-'}</td>
+            <td>
+              <div class="qty-box">
+                <button type="button" onclick="changeQty(${c.id}, -1)">-</button>
+                <strong>${c.qty ?? 0}</strong>
+                <button type="button" onclick="changeQty(${c.id}, 1)">+</button>
+              </div>
+            </td>
+            <td style="white-space: nowrap;">
+              <button type="button" onclick="editCard(${c.id})">編集</button>
+              <button type="button" class="danger" onclick="deleteCard(${c.id})">削除</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function wrapTable(bodyHtml) {
+      return `
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>図鑑番号 / 収録弾</th>
+                <th>色 / コスト</th>
+                <th>カード名 / レア</th>
+                <th>体力</th>
+                <th>わざ / カード効果</th>
+                <th>所持数</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody>${bodyHtml}</tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function renderTable() {
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const fSet = document.getElementById('filterSet').value;
+      const fColor = document.getElementById('filterColor').value;
+      const fRarity = document.getElementById('filterRarity').value;
+      const fCost = document.getElementById('filterCost').value;
+      const sortBy = document.getElementById('sortBy').value;
+      const viewMode = document.getElementById('viewMode').value;
+
+      const filtered = cards.filter(c => {
+        const setTrim = toHalfWidthDigits(String(c.setName || '')).trim();
+        if (fSet) {
+          if (fSet === EMPTY_SET_TOKEN) {
+            if (setTrim !== '') return false;
+          } else if (setTrim !== fSet) {
+            return false;
+          }
+        }
+        if (fColor && c.color !== fColor) return false;
+        if (fRarity && c.rarity !== fRarity) return false;
+        if (fCost !== '' && String(c.cost) !== fCost) return false;
+        if (!q) return true;
+
+        const hpVal = c.hp ?? c.hp1 ?? '';
+        const searchable = [
+          c.cardName, c.rarity, c.cost, c.color,
+          hpVal,
+          c.skill1Name, c.skill1Power, c.skill1Effect,
+          c.skill2Name, c.skill2Power, c.skill2Effect,
+          c.cardEffect, c.setName, c.cardNumber
+        ].join(' ').toLowerCase();
+
+        return searchable.includes(q);
+      });
+
+      const sorted = sortCardsList(filtered, sortBy);
+      const totalQty = sorted.reduce((sum, c) => sum + (c.qty || 0), 0);
+      document.getElementById('countInfo').textContent =
+        `表示件数: ${sorted.length} 種 / 合計所持枚数: ${totalQty} 枚（全登録: ${cards.length} 種）`;
+
+      const container = document.getElementById('inventoryContainer');
+
+      if (sorted.length === 0) {
+        container.innerHTML = wrapTable('<tr><td colspan="7" class="muted" style="text-align:center; padding:20px;">該当するカードがありません。</td></tr>');
+        return;
+      }
+
+      if (viewMode === 'binder') {
+        const groups = new Map();
+        for (const c of sorted) {
+          const rawS = toHalfWidthDigits(String(c.setName || '')).trim();
+          const label = rawS || '（収録弾なし）';
+          if (!groups.has(label)) groups.set(label, []);
+          groups.get(label).push(c);
+        }
+
+        const groupEntries = Array.from(groups.entries()).sort((a, b) => {
+          if (a[0] === '（収録弾なし）') return 1;
+          if (b[0] === '（収録弾なし）') return -1;
+          const na = extractSetNumber(a[0]);
+          const nb = extractSetNumber(b[0]);
+          if (na !== null && nb !== null) return na - nb;
+          if (na !== null) return -1;
+          if (nb !== null) return 1;
+          return a[0].localeCompare(b[0], 'ja');
+        });
+
+        container.innerHTML = groupEntries.map(([setLabel, items]) => {
+          const groupQty = items.reduce((s, x) => s + (x.qty || 0), 0);
+          const dexDef = findDexSetByName(setLabel);
+          const headerTitle = setLabel === '（収録弾なし）'
+            ? '（収録弾なし）'
+            : `収録弾 ${formatSetDisplay(setLabel)}`;
+          const dexNote = dexDef ? `（図鑑：${items.length} / ${dexDef.total}種 ・ ${formatPercentText(items.length, dexDef.total)}）` : '';
+          return `
+            <div class="binder-group">
+              <div class="binder-header">
+                <span>📁 ${escapeHtml(headerTitle)} ${escapeHtml(dexNote)}</span>
+                <span>${items.length} 種 / 計 ${groupQty} 枚</span>
+              </div>
+              ${wrapTable(buildRowsHtml(items))}
+            </div>
+          `;
+        }).join('');
+      } else {
+        container.innerHTML = wrapTable(buildRowsHtml(sorted));
+      }
+    }
+
+    /* ==================== 20枚デッキ管理用ロジック ==================== */
+
+    function refreshDeckSelector() {
+      const sel = document.getElementById('savedDeckSelect');
+      const currentVal = currentDeck.id ? String(currentDeck.id) : '';
+      sel.innerHTML = '<option value="">（新規デッキ）</option>';
+      for (const d of decks) {
+        const total = d.items.reduce((s, it) => s + it.count, 0);
+        const opt = document.createElement('option');
+        opt.value = String(d.id);
+        opt.textContent = `${d.name}（${total}/20枚）`;
+        sel.appendChild(opt);
+      }
+      sel.value = currentVal;
+    }
+
+    function loadSelectedDeck() {
+      const idStr = document.getElementById('savedDeckSelect').value;
+      if (!idStr) {
+        createNewDeck();
+        return;
+      }
+      const found = decks.find(d => String(d.id) === idStr);
+      if (!found) return;
+      currentDeck = {
+        id: found.id,
+        name: found.name,
+        items: found.items.map(it => ({ ...it }))
+      };
+      document.getElementById('deckNameInput').value = currentDeck.name;
+      renderDeck();
+      renderDeckPool();
+    }
+
+    function createNewDeck() {
+      currentDeck = { id: null, name: '', items: [] };
+      document.getElementById('savedDeckSelect').value = '';
+      document.getElementById('deckNameInput').value = '';
+      renderDeck();
+      renderDeckPool();
+    }
+
+    function saveCurrentDeck() {
+      const name = document.getElementById('deckNameInput').value.trim() || '無題のデッキ';
+      currentDeck.name = name;
+
+      if (currentDeck.id) {
+        const idx = decks.findIndex(d => d.id === currentDeck.id);
+        if (idx !== -1) {
+          decks[idx] = { id: currentDeck.id, name, items: currentDeck.items.map(it => ({ ...it })) };
+        }
+      } else {
+        const newId = Date.now();
+        currentDeck.id = newId;
+        decks.unshift({ id: newId, name, items: currentDeck.items.map(it => ({ ...it })) });
+      }
+      saveDeckStorage();
+      refreshDeckSelector();
+      alert(`デッキ「${name}」を保存しました。`);
+    }
+
+    function deleteCurrentDeck() {
+      if (!currentDeck.id) {
+        createNewDeck();
+        return;
+      }
+      if (!confirm(`デッキ「${currentDeck.name}」を削除しますか？`)) return;
+      decks = decks.filter(d => d.id !== currentDeck.id);
+      saveDeckStorage();
+      createNewDeck();
+      refreshDeckSelector();
+    }
+
+    function addToDeck(cardId) {
+      const maxCopies = parseInt(document.getElementById('maxCopiesSelect').value, 10) || 2;
+      const total = currentDeck.items.reduce((s, it) => s + it.count, 0);
+      if (total >= 20) {
+        alert('デッキはすでに20枚です。増やす場合は他のカードを減らしてください。');
+        return;
+      }
+
+      const targetCard = cards.find(c => c.id === cardId);
+      if (!targetCard) return;
+
+      const sameNameCount = currentDeck.items.reduce((sum, it) => {
+        const c = cards.find(x => x.id === it.cardId);
+        return (c && c.cardName === targetCard.cardName) ? sum + it.count : sum;
+      }, 0);
+
+      if (sameNameCount >= maxCopies) {
+        alert(`同名カード「${targetCard.cardName}」は上限（${maxCopies}枚）まで入っています。`);
+        return;
+      }
+
+      const existing = currentDeck.items.find(it => it.cardId === cardId);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        currentDeck.items.push({ cardId, count: 1 });
+      }
+      renderDeck();
+      renderDeckPool();
+    }
+
+    function changeDeckCardCount(cardId, delta) {
+      if (delta > 0) {
+        addToDeck(cardId);
+        return;
+      }
+      const idx = currentDeck.items.findIndex(it => it.cardId === cardId);
+      if (idx === -1) return;
+      currentDeck.items[idx].count += delta;
+      if (currentDeck.items[idx].count <= 0) {
+        currentDeck.items.splice(idx, 1);
+      }
+      renderDeck();
+      renderDeckPool();
+    }
+
+    function renderDeckPool() {
+      const q = document.getElementById('deckPoolSearch').value.trim().toLowerCase();
+      const fColor = document.getElementById('deckPoolColor').value;
+      const tbody = document.getElementById('deckPoolList');
+      tbody.innerHTML = '';
+
+      const filtered = cards.filter(c => {
+        if (fColor && c.color !== fColor) return false;
+        if (!q) return true;
+        return [c.cardName, c.cost, c.color, c.skill1Name, c.skill2Name, c.skill1Effect, c.skill2Effect, c.cardEffect]
+          .join(' ').toLowerCase().includes(q);
+      });
+
+      for (const c of filtered) {
+        const inDeck = currentDeck.items.find(it => it.cardId === c.id);
+        const inDeckCount = inDeck ? inDeck.count : 0;
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>
+            <strong>${escapeHtml(c.cardName)}</strong>
+            <div class="muted">${escapeHtml(c.rarity || '')} / ${escapeHtml(formatSetDisplay(c.setName) || '')}</div>
+          </td>
+          <td>
+            <span class="badge badge-${escapeHtml(c.color)}">${escapeHtml(c.color)}</span>
+            <div class="muted">コスト: ${escapeHtml(c.cost ?? '-')}</div>
+          </td>
+          <td>${c.qty ?? 0}枚<div class="muted">投入中:${inDeckCount}</div></td>
+          <td><button type="button" class="success" onclick="addToDeck(${c.id})">+1</button></td>
+        `;
+        tbody.appendChild(tr);
+      }
+    }
+
+    function renderDeck() {
+      const container = document.getElementById('currentDeckList');
+      const counterEl = document.getElementById('deckCounter');
+      const summaryEl = document.getElementById('deckSummary');
+
+      currentDeck.items = currentDeck.items.filter(it => cards.some(c => c.id === it.cardId));
+
+      const total = currentDeck.items.reduce((s, it) => s + it.count, 0);
+      counterEl.textContent = `${total} / 20 枚`;
+      counterEl.className = 'deck-counter' + (total === 20 ? ' exact' : (total > 20 ? ' over' : ''));
+
+      const colorCounts = {};
+      let shortageTotal = 0;
+      for (const it of currentDeck.items) {
+        const c = cards.find(x => x.id === it.cardId);
+        if (!c) continue;
+        colorCounts[c.color] = (colorCounts[c.color] || 0) + it.count;
+        if ((c.qty || 0) < it.count) {
+          shortageTotal += (it.count - (c.qty || 0));
+        }
+      }
+
+      const colorText = Object.entries(colorCounts).map(([k, v]) => `${k}:${v}枚`).join(' / ') || 'なし';
+      const statusText = total === 20
+        ? '✅ 20枚ちょうどです！'
+        : (total < 20 ? `あと ${20 - total} 枚必要です` : `${total - 20} 枚オーバーしています`);
+      const shortageText = shortageTotal > 0
+        ? `<div class="shortage">⚠ 所持在庫が合計 ${shortageTotal} 枚不足しています</div>`
+        : '<div style="color:#15803d;">✔ すべて所持在庫内で組めます</div>';
+
+      summaryEl.innerHTML = `
+        <div><strong>状態：</strong>${statusText}</div>
+        <div><strong>内訳：</strong>${escapeHtml(colorText)}</div>
+        ${shortageText}
+      `;
+
+      container.innerHTML = '';
+      if (currentDeck.items.length === 0) {
+        container.innerHTML = '<div class="muted" style="padding: 16px 0;">左の一覧から「+1」を押してカードを追加してください。</div>';
+        return;
+      }
+
+      const sorted = [...currentDeck.items].sort((a, b) => {
+        const ca = cards.find(x => x.id === a.cardId);
+        const cb = cards.find(x => x.id === b.cardId);
+        return Number(ca?.cost || 0) - Number(cb?.cost || 0);
+      });
+
+      for (const it of sorted) {
+        const c = cards.find(x => x.id === it.cardId);
+        if (!c) continue;
+        const lack = Math.max(0, it.count - (c.qty || 0));
+        const row = document.createElement('div');
+        row.className = 'deck-card-row';
+        row.innerHTML = `
+          <div>
+            <span class="badge badge-${escapeHtml(c.color)}">${escapeHtml(c.color)}</span>
+            <strong>${escapeHtml(c.cardName)}</strong>
+            <span class="muted">（コスト:${escapeHtml(c.cost ?? '-')} / 所持:${c.qty ?? 0}枚）</span>
+            ${lack > 0 ? `<div class="shortage">※ 在庫 ${lack}枚 不足</div>` : ''}
+          </div>
+          <div class="qty-box">
+            <button type="button" onclick="changeDeckCardCount(${c.id}, -1)">-</button>
+            <strong>${it.count}枚</strong>
+            <button type="button" onclick="changeDeckCardCount(${c.id}, 1)">+</button>
+          </div>
+        `;
+        container.appendChild(row);
+      }
+    }
+
+    function copyDeckText() {
+      const name = document.getElementById('deckNameInput').value.trim() || '無題のデッキ';
+      const total = currentDeck.items.reduce((s, it) => s + it.count, 0);
+      const lines = [`【${name}】（${total}/20枚）`];
+      for (const it of currentDeck.items) {
+        const c = cards.find(x => x.id === it.cardId);
+        if (c) {
+          lines.push(`・${c.cardName}（${c.color}/コスト${c.cost ?? '-'}） × ${it.count}枚`);
+        }
+      }
+      navigator.clipboard.writeText(lines.join('\n')).then(() => {
+        alert('デッキレシピをクリップボードにコピーしました。');
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function exportCSV() {
+      const headers = [
+        'cardName','rarity','cost','color','hp',
+        'skill1Name','skill1Bracket','skill1Power','skill1Effect',
+        'skill2Name','skill2Bracket','skill2Power','skill2Effect',
+        'cardEffect','setName','cardNumber','qty'
+      ];
+      const rows = [headers.join(',')];
+      for (const c of cards) {
+        const line = headers.map(h => {
+          const val = String(c[h] ?? '').replace(/"/g, '""');
+          return `"${val}"`;
+        }).join(',');
+        rows.push(line);
+      }
+      const bom = '\uFEFF';
+      const blob = new Blob([bom + rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `card-inventory-${new Date().toISOString().slice(0,10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importCSV(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(ev) {
+        const text = ev.target.result.replace(/^\uFEFF/, '');
+        const lines = parseCSV(text);
+        if (lines.length < 2) return;
+        const headers = lines[0];
+        const imported = [];
+        for (let i = 1; i < lines.length; i++) {
+          if (lines[i].length === 1 && lines[i][0] === '') continue;
+          const obj = { id: Date.now() + i };
+          headers.forEach((h, idx) => {
+            const v = lines[i][idx] ?? '';
+            if (h === 'skill1Bracket' || h === 'skill2Bracket') {
+              obj[h] = (v === 'true');
+            } else if (h === 'qty') {
+              obj[h] = parseInt(v, 10) || 0;
+            } else {
+              obj[h] = v;
+            }
+          });
+          imported.push(obj);
+        }
+        if (confirm(`${imported.length}件のデータを読み込みます。現在のデータに追加しますか？（キャンセルで上書き）`)) {
+          cards = [...imported, ...cards];
+        } else {
+          cards = imported;
+        }
+        saveStorage();
+        rebuildBracketSkillSuggestions();
+        refreshSetFilter();
+        renderTable();
+        checkDuplicateWarning();
+        if (!document.getElementById('view-dex').classList.contains('hidden')) {
+          renderDex();
+        }
+        e.target.value = '';
+      };
+      reader.readAsText(file, 'UTF-8');
+    }
+
+    function parseCSV(text) {
+      const result = [];
+      let row = [];
+      let cur = '';
+      let inQuotes = false;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        const next = text[i + 1];
+        if (inQuotes) {
+          if (ch === '"' && next === '"') {
+            cur += '"';
+            i++;
+          } else if (ch === '"') {
+            inQuotes = false;
+          } else {
+            cur += ch;
+          }
+        } else {
+          if (ch === '"') {
+            inQuotes = true;
+          } else if (ch === ',') {
+            row.push(cur);
+            cur = '';
+          } else if (ch === '\r' && next === '\n') {
+            row.push(cur);
+            result.push(row);
+            row = [];
+            cur = '';
+            i++;
+          } else if (ch === '\n' || ch === '\r') {
+            row.push(cur);
+            result.push(row);
+            row = [];
+            cur = '';
+          } else {
+            cur += ch;
+          }
+        }
+      }
+      if (cur !== '' || row.length > 0) {
+        row.push(cur);
+        result.push(row);
+      }
+      return result;
+    }
+
+    function exportAllBackup() {
+      const deckSnapshots = decks.map(d => ({
+        id: d.id,
+        name: d.name,
+        items: d.items
+          .map(it => {
+            const c = cards.find(x => x.id === it.cardId);
+            if (!c) return null;
+            return {
+              cardName: c.cardName,
+              setName: c.setName || '',
+              cardNumber: c.cardNumber || '',
+              count: it.count
+            };
+          })
+          .filter(Boolean)
+      }));
+
+      const payload = {
+        version: 2,
+        exportedAt: new Date().toISOString(),
+        cards,
+        decks: deckSnapshots,
+        customPromoSlots
+      };
+
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `mushijingi-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importAllBackup(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(ev) {
+        try {
+          const data = JSON.parse(ev.target.result);
+          if (!Array.isArray(data.cards)) {
+            alert('バックアップファイルの形式が正しくありません。');
+            return;
+          }
+          if (!confirm(`在庫 ${data.cards.length} 件、デッキ ${(data.decks || []).length} 件を復元します。現在のデータを上書きしますか？`)) {
+            return;
+          }
+
+          cards = data.cards;
+          saveStorage();
+
+          if (Array.isArray(data.customPromoSlots)) {
+            customPromoSlots = data.customPromoSlots;
+            savePromoSlotsStorage();
+          }
+
+          decks = (data.decks || []).map((d, idx) => {
+            const restoredItems = (d.items || [])
+              .map(it => {
+                const matched = cards.find(c =>
+                  c.cardName === it.cardName &&
+                  (c.setName || '') === (it.setName || '') &&
+                  (c.cardNumber || '') === (it.cardNumber || '')
+                ) || cards.find(c => c.cardName === it.cardName);
+                return matched ? { cardId: matched.id, count: it.count } : null;
+              })
+              .filter(Boolean);
+
+            return {
+              id: d.id || (Date.now() + idx),
+              name: d.name || '無題のデッキ',
+              items: restoredItems
+            };
+          });
+          saveDeckStorage();
+
+          currentDeck = { id: null, name: '', items: [] };
+          rebuildBracketSkillSuggestions();
+          refreshSetFilter();
+          renderTable();
+          refreshDeckSelector();
+          renderDeck();
+          renderDeckPool();
+          checkDuplicateWarning();
+          if (!document.getElementById('view-dex').classList.contains('hidden')) {
+            renderDex();
+          }
+          alert('全データの復元が完了しました。');
+        } catch (err) {
+          alert('ファイルの読み込みに失敗しました。');
+        } finally {
+          e.target.value = '';
+        }
+      };
+      reader.readAsText(file, 'UTF-8');
+    }
+
+    updateFormVisibility();
+    rebuildBracketSkillSuggestions();
+    refreshSetFilter();
+    renderTable();
+    checkDuplicateWarning();
+  </script>
+</body>
+</html>
