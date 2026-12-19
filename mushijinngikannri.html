@@ -121,6 +121,15 @@
       font-weight: bold;
     }
     button.danger { color: #c5221f; border-color: #f5c2c0; }
+    button.warning {
+      background: #fffbeb;
+      color: #b45309;
+      border-color: #f59e0b;
+      font-weight: bold;
+    }
+    button.warning:hover {
+      background: #fef3c7;
+    }
     .search-bar {
       display: flex;
       gap: 10px;
@@ -579,6 +588,7 @@
         <button type="button" onclick="exportAllBackup()">全データ保存（在庫＋デッキ＋図鑑枠）</button>
         <button type="button" onclick="document.getElementById('allBackupFile').click()">全データ復元</button>
         <input type="file" id="allBackupFile" accept=".json" class="hidden" onchange="importAllBackup(event)">
+        <button type="button" class="warning" onclick="resetAllQuantitiesToZero()">全カードの枚数を0枚にする（カード情報は保持）</button>
       </div>
     </div>
 
@@ -796,6 +806,30 @@
       const raw = (owned / total) * 100;
       if (owned === total) return '100%';
       return `${raw.toFixed(1)}%`;
+    }
+
+    // 登録済みのカード情報を残したまま、枚数（qty）のみすべて0枚にする
+    function resetAllQuantitiesToZero() {
+      if (cards.length === 0) {
+        alert('登録されているカードがありません。');
+        return;
+      }
+      const ok = confirm(
+        `登録済みのカード情報（${cards.length}種）はすべて残したまま、所持枚数だけをすべて「0枚」にします。\n\nよろしいですか？`
+      );
+      if (!ok) return;
+
+      cards = cards.map(c => ({ ...c, qty: 0 }));
+      saveStorage();
+      renderTable();
+      if (!document.getElementById('view-deck').classList.contains('hidden')) {
+        renderDeckPool();
+        renderDeck();
+      }
+      if (!document.getElementById('view-dex').classList.contains('hidden')) {
+        renderDex();
+      }
+      alert('全カードの所持枚数を0枚にリセットしました（カード情報は保持されています）。');
     }
 
     // カード管理の番号と図鑑番号の連動ステータスを取得
